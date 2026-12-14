@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daypath · Task planner</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f8fc;color:#252440;font:16px/1.5 system-ui,sans-serif}
+main{width:min(760px,92%);margin:32px auto}
+header,.row,.heading,form{display:flex;align-items:center;gap:12px}
+header,.heading{justify-content:space-between}
+strong{font-size:21px;letter-spacing:-.7px}
+.logo{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#5846ca;color:white}
+#user,#count,small{font-size:14px;color:#625f79}
+.hero{margin:26px 0 20px;position:relative;overflow:hidden;border-radius:24px;background:#eae6ff;padding:32px}
+svg{position:absolute;right:0;bottom:0;height:100%;width:48%}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,5vw,39px);letter-spacing:-1.6px}
+.hero p{color:#554b84}
+.hero div{position:relative}
+.panel,article,#empty{background:white;border:1px solid #e6e5f1;border-radius:18px;padding:22px;box-shadow:0 3px 10px #35306006}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:8px}
+input,button{font:inherit;border:1px solid #d6d4e5;border-radius:10px;padding:11px 15px;color:inherit;background:white}
+input{min-width:0;flex:1}
+button{cursor:pointer;font-size:14px;font-weight:600;color:#5141b8}
+button:disabled{cursor:wait;opacity:.65}
+button:hover{background:#eeebff}
+.primary{background:#5846ca;border-color:transparent;color:white;padding:13px 20px}
+.primary:hover{background:#4534ad}
+:focus-visible{outline:3px solid #9989ff;outline-offset:2px}
+[role=status]{font-size:14px;color:#236751}
+[role=status]:not(:empty){margin-top:10px}
+[data-message-kind=error]{color:#b22640}
+.heading{margin:30px 2px 14px}
+h2{font-size:20px;letter-spacing:-.6px}
+#empty{text-align:center;padding:46px 12px;color:#605e77;border-style:dashed}
+#empty b{display:block;color:#34314e;margin:12px 0 3px}
+.paper{display:inline-block;padding:8px 13px;background:#eeebff;color:#594aca;border-radius:12px;font-size:25px;transform:rotate(-8deg)}
+article{margin-bottom:14px}
+h3{font-size:18px;overflow-wrap:anywhere;white-space:pre-wrap;flex:1}
+.badge{font-size:12px;font-weight:700;letter-spacing:1px;background:#edeaff;color:#5041ac;padding:4px 10px;border-radius:20px}
+.done .badge{color:#12684f;background:#d7f6ea}
+.done h3{text-decoration:line-through;color:#666480}
+article form{margin-top:16px}
+@media(max-width:600px){
+  main{margin:16px auto}
+  .hero,.panel,article{padding:16px}
+  svg{width:35%;height:auto}
+  form{gap:8px;flex-wrap:wrap}
+  article input{flex-basis:100%}
+  button,.primary{padding:12px}
+}
+</style>
+</head>
+<body data-user="USER_PARTITION">
+<main>
+<header><strong class="row"><span class="logo">✓</span>Daypath</strong><span id="user"></span></header>
+<section class="hero">
+<svg viewBox="0 0 360 150" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+  <circle cx="266" cy="72" r="44" fill="#ffbf70"/>
+  <path fill="#c6baff" d="M0 150 Q75 50 180 94 T360 42V150"/>
+  <path fill="#9483ec" d="M48 150 Q104 80 220 107 T360 68V150"/>
+  <path fill="#6554cd" d="M154 150 Q248 80 360 115V150"/>
+  <path fill="#ffe1b6" d="M85 150 Q110 123 172 120 T177 90 Q252 117 189 126 T154 150"/>
+  <path d="M46 66 Q81 19 113 47 T150 46 Q144 32 132 48 T190 31" fill="none" stroke="#5846ca" stroke-width="2" stroke-dasharray="4 5"/>
+  <path fill="#4639a4" d="M180 24l48-13-24 38-5-15z"/><path fill="#fff" d="M199 34l29-23-35 20z"/>
+</svg>
+<div><h1>Task planner</h1><p id="progress"></p></div>
+</section>
+<section class="panel">
+<label for="title">New task</label>
+<form id="create">
+<input id="title" data-testid="new-title" placeholder="What needs doing?" autocomplete="off">
+<button class="primary" data-testid="create">+ Create</button>
+</form>
+<p role="status" data-testid="message" data-message-kind="info" data-message-action="none" data-message-revision="0"></p>
+</section>
+<div class="heading"><h2>My tasks</h2><span id="count"></span></div>
+<div data-testid="tasks"></div>
+<div id="empty" hidden><span class="paper" aria-hidden="true">☷</span><b>No tasks yet</b><small>Add your first task above to get started.</small></div>
+<template>
+<article>
+  <div class="row"><h3 data-testid="task-title"></h3><span class="badge" data-testid="task-status"></span></div>
+  <form>
+    <input data-testid="edit-title" aria-label="Edit title">
+    <button data-testid="save">Save</button>
+    <button class="primary" type="button" data-testid="complete">Complete</button>
+    <button class="primary" type="button" data-testid="reopen">Reopen</button>
+  </form>
+</article>
+</template>
+</main>
+<script type="module">
+const find = (name, root = document) => root.querySelector('[data-testid="' + name + '"]');
+const list = find('tasks');
+const message = find('message');
+const title = find('new-title');
+const user = document.body.dataset.user;
+document.querySelector("#user").textContent = "User " + user;
+let revision = 0;
+function setBusy(busy) {
+  for (const button of document.querySelectorAll('button')) button.disabled = busy;
+  for (const field of document.querySelectorAll('input')) field.readOnly = busy;
+}
+
+function feedback(action, kind, text) {
+  message.textContent = text;
+  Object.assign(message.dataset, {
+    messageKind: kind, messageAction: action, messageRevision: ++revision
+  });
+}
+
+async function request(path = '', method = 'GET', body) {
+  const response = await fetch('/api/tasks' + path, {
+    method, headers: { 'x-synthetic-user': user, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+
+function display(task) {
+  let card = list.querySelector('[data-task-id="' + task.id + '"]');
+  if (!card) {
+    card = document.querySelector('template').content.firstElementChild.cloneNode(true);
+    card.dataset.taskId = task.id;
+    const path = '/' + task.id;
+    card.querySelector('form').onsubmit = event => {
+      event.preventDefault();
+      mutate('edit:' + task.id, path, 'PATCH', find('edit-title', card));
+    };
+    for (const action of ['complete', 'reopen']) {
+      find(action, card).onclick = () => mutate(action, path + '/' + action, 'POST');
+    }
+    list.append(card);
+  }
+  const done = task.status === 'DONE';
+  card.classList.toggle('done', done);
+  find('task-title', card).textContent = task.title;
+  find('task-status', card).textContent = task.status;
+  find('edit-title', card).value = task.title;
+  find('complete', card).hidden = done;
+  find('reopen', card).hidden = !done;
+}
+
+function summarize() {
+  const total = list.childElementCount;
+  const done = list.querySelectorAll('.done').length;
+  document.querySelector('#empty').hidden = total > 0;
+  document.querySelector('#count').textContent = total + ' total';
+  document.querySelector('#progress').textContent = (total - done) + ' open · ' + done + ' completed';
+}
+
+async function mutate(action, path, method, input) {
+  setBusy(true);
+  try {
+    const { task } = await request(path, method, input ? { title: input.value } : {});
+    display(task);
+    if (action === 'create') title.value = '';
+    summarize();
+    feedback(action, 'success', 'Task saved.');
+  } catch (error) {
+    feedback(action, 'error', error.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+document.querySelector('#create').onsubmit = event => {
+  event.preventDefault();
+  mutate('create', '', 'POST', title);
+};
+setBusy(true);
+try {
+  const { tasks } = await request();
+  tasks.forEach(display);
+  summarize();
+} catch (error) {
+  feedback('load', 'error', error.message);
+} finally {
+  setBusy(false);
+}
+</script>
+</body>
+</html>
