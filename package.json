@@ -1,0 +1,1 @@
+{"name":"studio-agent-01-synthetic-benchmark","private":true,"type":"module","scripts":{"start":"node candidate/server.mjs","test":"node acceptance/run.mjs","test:ui":"node acceptance/run.mjs --ui"},"engines":{"node":">=22"}}
